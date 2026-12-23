@@ -40,12 +40,16 @@
             </intent-filter>
         </activity>
 
-        <!-- Android 12+ Device Owner QR enrollment requires these DPC callbacks.
-             No android:permission here: the system provisioning role holder (Android 14/15)
-             launches these actions, and a BIND_DEVICE_ADMIN guard blocks it from starting the
-             activity, which fails provisioning ("something went wrong") after the org screen. -->
+        <!-- Android 12+ Device Owner QR enrollment: the system provisioning role holder
+             invokes these DPC callback actions via startActivityForResult. Intent resolution
+             for that REQUIRES android.intent.category.DEFAULT in the filter; without it the
+             activity does not resolve and provisioning aborts ("something went wrong") after
+             the organization screen. BIND_DEVICE_ADMIN restricts the launch to the system
+             role holder (which holds that permission), so it is kept for security. This
+             mirrors the known-good M360 Skipper DPC manifest. -->
         <activity
             android:name=".ProvisioningActivity"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.app.action.GET_PROVISIONING_MODE" />
