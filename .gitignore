@@ -1,0 +1,14 @@
+local.properties
+bench-agent-provisioning.json
+bench-agent-provisioning-qr.png
+*.apk
+bench-agent-provisioning-qr.svg
+
+# Build + tooling
+.gradle/
+.kotlin/
+build/
+**/build/
+.idea/
+*.iml
+.DS_Store
