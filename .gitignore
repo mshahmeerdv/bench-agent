@@ -1,4 +1,10 @@
 local.properties
+
+# Signing secrets: shared with the team out-of-band, NEVER committed (public repo).
+*.jks
+*.keystore
+keystore.properties
+
 bench-agent-provisioning.json
 bench-agent-provisioning-qr.png
 *.apk
