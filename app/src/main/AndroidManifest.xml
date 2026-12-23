@@ -40,10 +40,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Android 12+ Device Owner QR enrollment requires these DPC callbacks. -->
+        <!-- Android 12+ Device Owner QR enrollment requires these DPC callbacks.
+             No android:permission here: the system provisioning role holder (Android 14/15)
+             launches these actions, and a BIND_DEVICE_ADMIN guard blocks it from starting the
+             activity, which fails provisioning ("something went wrong") after the org screen. -->
         <activity
             android:name=".ProvisioningActivity"
-            android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.app.action.GET_PROVISIONING_MODE" />
