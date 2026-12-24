@@ -11,9 +11,12 @@ import android.util.Log
 
 /**
  * Receives a one-device factory-reset request from the authorized adb shell.
- * The receiver is protected by the platform DUMP permission, requires Device
- * Owner status. The controller verifies the hardware serial over this same
- * selected adb transport before sending either command.
+ * The receiver is protected by the platform DUMP permission. A factory reset is
+ * permitted when the agent is either Device Owner (QR-provisioned) or an active
+ * Device Admin (set silently over adb with `dpm set-active-admin`); an active
+ * admin with the wipe-data policy is sufficient for the reset itself. The
+ * controller verifies the hardware serial over this same selected adb transport
+ * before sending either command.
  */
 class WipeCommandReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -32,11 +35,16 @@ class WipeCommandReceiver : BroadcastReceiver() {
 
         if (intent.action == ACTION_WIPE && requestId.isBlank()) return reject("missing_request_id")
         if (expectedSerial.isBlank()) return reject("missing_hardware_serial")
-        if (!dpm.isDeviceOwnerApp(context.packageName)) return reject("agent_not_device_owner")
+
+        val isOwner = dpm.isDeviceOwnerApp(context.packageName)
+        val isActiveAdmin = dpm.isAdminActive(admin)
+        if (!isOwner && !isActiveAdmin) return reject("agent_not_admin")
 
         if (intent.action == ACTION_CHECK) {
             setResultCode(Activity.RESULT_OK)
-            setResultData("DEVICE_OWNER_READY")
+            // Report the role so the controller can distinguish, but either is
+            // sufficient for a factory reset.
+            setResultData(if (isOwner) "DEVICE_OWNER_READY" else "DEVICE_ADMIN_READY")
             return
         }
 
@@ -45,13 +53,14 @@ class WipeCommandReceiver : BroadcastReceiver() {
         setResultCode(Activity.RESULT_OK)
         setResultData("WIPE_ACCEPTED:$requestId")
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // API 34+ explicitly requests a full-device reset.
+            // wipeDevice() is Device-Owner/Profile-Owner only; a plain active
+            // admin must use wipeData(). Both perform a full factory reset.
+            if (isOwner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 dpm.wipeDevice(DevicePolicyManager.WIPE_EXTERNAL_STORAGE)
             } else {
                 dpm.wipeData(DevicePolicyManager.WIPE_EXTERNAL_STORAGE)
             }
-            Log.i(TAG, "Factory reset requested ($requestId)")
+            Log.i(TAG, "Factory reset requested ($requestId, owner=$isOwner)")
         } catch (e: RuntimeException) {
             reject(e.javaClass.simpleName)
         }
